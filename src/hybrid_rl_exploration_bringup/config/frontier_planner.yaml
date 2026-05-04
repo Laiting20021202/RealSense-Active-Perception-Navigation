@@ -1,0 +1,36 @@
+frontier_global_planner_node:
+  ros__parameters:
+    use_sim_time: true
+    map_topic: /map
+    odom_topic: /odom
+    frontier_goal_topic: /frontier_goal
+    frontier_markers_topic: /frontier_markers
+    global_plan_topic: /global_plan
+    blacklist_frontier_topic: /blacklist_frontier
+    final_goal_topic: /goal_pose
+    request_new_frontier_service: /request_new_frontier
+    autostart_exploration: true
+    prefer_user_goal_path: false
+    allow_unknown_path: false
+    intermediate_goal_distance: 1.0
+    map_frame: odom
+    base_frame: base_link
+    planner_period: 2.0
+    replan_interval: 4.0
+    goal_reached_radius: 0.55
+    frontier_min_size: 5
+    frontier_top_k: 40
+    frontier_min_distance: 0.5
+    information_radius: 1.0
+    reachable_unknown_as_blocked: true
+    free_threshold: 25
+    occupied_threshold: 65
+    information_gain_weight: 2.0
+    distance_cost_weight: 0.45
+    revisit_penalty_weight: 0.8
+    failed_goal_penalty_weight: 1.5
+    goal_direction_bonus_weight: 1.15
+    visited_decay_rate: 0.995
+    blacklist_timeout: 90.0
+    blacklist_radius: 1.0
+    publish_empty_markers: true

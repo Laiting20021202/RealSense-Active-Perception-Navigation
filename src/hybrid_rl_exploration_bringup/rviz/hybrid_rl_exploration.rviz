@@ -1,0 +1,146 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+  - Class: rviz_common/Views
+    Name: Views
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Alpha: 0.35
+      Cell Size: 1
+      Class: rviz_default_plugins/Grid
+      Color: 110; 110; 110
+      Enabled: true
+      Name: Grid
+      Plane: XY
+      Plane Cell Count: 40
+      Reference Frame: odom
+      Value: true
+    - Alpha: 1
+      Class: rviz_default_plugins/RobotModel
+      Description File: ""
+      Description Source: Topic
+      Description Topic:
+        Value: /robot_description
+      Enabled: true
+      Name: RobotModel
+      Value: true
+    - Alpha: 1
+      Class: rviz_default_plugins/Image
+      Enabled: true
+      Name: RealSense Depth Debug
+      Topic:
+        Value: /depth_image_debug
+      Value: true
+    - Alpha: 1
+      Class: rviz_default_plugins/Image
+      Enabled: true
+      Name: RealSense RGB Image
+      Topic:
+        Value: /camera/image_raw
+      Value: true
+    - Alpha: 1
+      Class: rviz_default_plugins/MarkerArray
+      Enabled: false
+      Marker Topic:
+        Value: /realtime_scan_markers
+      Name: Realtime RealSense Rays
+      Value: false
+    - Alpha: 1
+      Class: rviz_default_plugins/LaserScan
+      Color: 255; 230; 0
+      Enabled: false
+      Name: Raw Depth LaserScan (debug)
+      Size (m): 0.08
+      Style: Points
+      Topic:
+        Value: /depth_scan
+      Value: false
+    - Alpha: 0.78
+      Class: rviz_default_plugins/Map
+      Color Scheme: map
+      Draw Behind: true
+      Enabled: true
+      Name: Integrated Occupancy Map
+      Topic:
+        Value: /map
+      Use Timestamp: false
+      Value: true
+    - Alpha: 1
+      Buffer Length: 1
+      Class: rviz_default_plugins/Path
+      Color: 25; 255; 140
+      Enabled: true
+      Line Style: Lines
+      Line Width: 0.08
+      Name: Global Plan
+      Offset:
+        X: 0
+        Y: 0
+        Z: 0.05
+      Pose Style: None
+      Topic:
+        Value: /global_plan
+      Value: true
+    - Alpha: 1
+      Class: rviz_default_plugins/Pose
+      Color: 0; 255; 255
+      Enabled: true
+      Name: Goal Pose
+      Shaft Length: 0.6
+      Shaft Radius: 0.04
+      Shape: Arrow
+      Topic:
+        Value: /goal_pose
+      Value: true
+    - Alpha: 1
+      Class: rviz_default_plugins/MarkerArray
+      Marker Topic:
+        Value: /local_map_markers
+      Name: Accumulated Obstacle Cells
+      Enabled: true
+      Value: true
+    - Alpha: 1
+      Class: rviz_default_plugins/Pose
+      Color: 0; 255; 120
+      Enabled: true
+      Name: Local Subgoal
+      Shaft Length: 0.5
+      Shaft Radius: 0.04
+      Shape: Arrow
+      Topic:
+        Value: /frontier_goal
+      Value: true
+    - Alpha: 1
+      Class: rviz_default_plugins/MarkerArray
+      Enabled: true
+      Marker Topic:
+        Value: /frontier_markers
+      Name: Frontier Markers
+      Value: true
+  Enabled: true
+  Global Options:
+    Background Color: 28; 30; 34
+    Fixed Frame: odom
+    Frame Rate: 30
+  Name: root
+  Tools:
+    - Class: rviz_default_plugins/Interact
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/Select
+    - Class: rviz_default_plugins/Measure
+    - Class: rviz_default_plugins/SetGoal
+      Topic:
+        Value: /goal_pose
+  Value: true
+  Views:
+    Current:
+      Class: rviz_default_plugins/TopDownOrtho
+      Name: Current View
+      Scale: 28
+      Target Frame: odom
+      X: 0
+      Y: 0
+Window Geometry:
+  Height: 900
+  Width: 1400

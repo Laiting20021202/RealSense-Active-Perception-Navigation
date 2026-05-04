@@ -1,0 +1,31 @@
+active_perception_node:
+  ros__parameters:
+    use_sim_time: true
+    mode: base_scan  # base_scan or pan_joint
+    head_swing_state_topic: /head_swing_state
+    scan_cmd_vel_topic: /scan_cmd_vel
+    camera_pan_cmd_topic: /camera_pan_cmd
+    camera_pan_trajectory_topic: /camera_pan_joint_trajectory
+    stuck_status_topic: /stuck_status
+    frontier_goal_topic: /frontier_goal
+    user_goal_topic: /goal_pose
+    rl_policy_state_topic: /rl_policy_state
+    observation_topic: /rl_observation
+    pan_joint_name: camera_pan_joint
+    scan_angle_limit_deg: 45.0
+    base_scan_angle_deg: 15.0
+    scan_speed: 0.45
+    pan_scan_speed: 0.8
+    scan_pause_time: 0.45
+    periodic_scan_interval: -1.0
+    scan_trigger_cooldown: 7.0
+    enable_idle_periodic_scan: false
+    require_goal_for_scan: true
+    trigger_scan_on_stuck: false
+    goal_timeout: 4.0
+    startup_silence_time: 2.0
+    low_confidence_threshold: 0.10
+    front_uncertain_valid_ratio: 0.15
+    front_sector_fraction: 0.25
+    sector_count: 36
+    timer_period: 0.05

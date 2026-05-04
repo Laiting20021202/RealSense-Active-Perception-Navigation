@@ -1,0 +1,70 @@
+drl_goal_planner_node:
+  ros__parameters:
+    use_sim_time: true
+
+    # DRL_robot_navigation_ros2-style goal navigation input/output.
+    goal_topic: /goal_pose
+    odom_topic: /odom
+    use_localization_pose: false
+    localization_pose_topic: /amcl_pose
+    localization_pose_timeout: 1.0
+    fallback_to_odom: true
+    scan_topic: /depth_scan
+    cmd_topic: /rl_cmd_vel
+    map_topic: /map
+    planning_map_source: world
+    planning_map_topic: /map
+    planning_map_occupied_threshold: 50
+    planning_map_unknown_is_occupied: true
+    publish_planner_map: true
+    planning_map_timeout: 2.0
+    path_topic: /global_plan
+    local_path_topic: /td3_local_path
+    marker_topic: /drl_goal_markers
+    local_marker_topic: /td3_local_markers
+    realtime_scan_marker_topic: /realtime_scan_markers
+    policy_state_topic: /rl_policy_state
+    td3_status_topic: /td3_status
+    map_frame: odom
+
+    # Known Gazebo SDF map used for reliable global route planning.
+    # The launch file overrides this with the selected world path.
+    world_file: ""
+    resolution: 0.10
+    map_margin: 2.0
+    robot_radius: 0.28
+    inflation_radius: 0.30
+
+    # RealSense-derived scan sectors, matching the DRL_robot_navigation_ros2 idea.
+    sector_count: 20
+    scan_max_range: 5.0
+    scan_timeout: 0.5
+    scan_edge_padding_rad: 0.03
+    scan_marker_stride: 2
+    local_path_max_points: 160
+
+    # Local policy mode:
+    # - td3_torch: load DRL_robot_navigation_ros2 actor model.
+    # - heuristic: fallback local controller.
+    local_planner_mode: td3_torch
+    td3_actor_path: models/td3_velodyne_actor.pth
+    td3_model_device: cpu
+    td3_state_scan_cap: 10.0
+    td3_goal_distance_scale: 10.0
+    td3_use_path_subgoal: true
+    td3_heading_blend: 0.25
+    td3_linear_floor: 0.28
+
+    # Local path tracking and obstacle avoidance.
+    control_rate: 12.0
+    goal_tolerance: 0.35
+    lookahead_distance: 0.75
+    max_linear_velocity: 0.65
+    min_linear_velocity: 0.12
+    max_angular_velocity: 1.0
+    heading_gain: 1.8
+    stop_distance: 0.35
+    warning_distance: 0.75
+    rotate_in_place_angle: 0.95
+    replan_period: 1.5
+    path_publish_period: 0.5

@@ -1,0 +1,28 @@
+safety_filter_node:
+  ros__parameters:
+    use_sim_time: true
+    rl_cmd_vel_topic: /rl_cmd_vel
+    scan_cmd_vel_topic: /scan_cmd_vel
+    recovery_cmd_vel_topic: /recovery_cmd_vel
+    cmd_vel_topic: /cmd_vel
+    observation_topic: /rl_observation
+    scan_topic: /depth_scan
+    head_swing_state_topic: /head_swing_state
+    recovery_state_topic: /recovery_state
+    safety_state_topic: /safety_filter_state
+    sector_count: 36
+    depth_min: 0.2
+    depth_max: 5.0
+    stop_distance: 0.34
+    warning_distance: 0.70
+    hard_stop_distance: 0.25
+    side_warning_distance: 0.50
+    max_linear_velocity: 0.65
+    max_angular_velocity: 1.0
+    command_timeout: 0.5
+    scan_timeout: 0.5
+    scan_front_angle_deg: 18.0
+    scan_side_angle_deg: 80.0
+    scan_depth_percentile: 10.0
+    emergency_turn_speed: 0.9
+    control_rate: 20.0

@@ -1,0 +1,44 @@
+rl_local_planner_node:
+  ros__parameters:
+    use_sim_time: true
+    observation_topic: /rl_observation
+    frontier_goal_topic: /frontier_goal
+    user_goal_topic: /goal_pose
+    global_plan_topic: /global_plan
+    odom_topic: /odom
+    scan_topic: /depth_scan
+    base_frame: base_link
+    tf_lookup_timeout: 0.05
+    head_swing_state_topic: /head_swing_state
+    stuck_status_topic: /stuck_status
+    rl_cmd_vel_topic: /rl_cmd_vel
+    rl_policy_state_topic: /rl_policy_state
+    policy_type: heuristic  # heuristic or rl
+    rl_algorithm: ppo       # ppo, sac, td3
+    model_path: ""
+    sector_count: 36
+    depth_min: 0.2
+    depth_max: 5.0
+    max_linear_velocity: 0.4
+    max_angular_velocity: 1.0
+    max_goal_distance: 10.0
+    goal_stop_distance: 0.35
+    path_following_enabled: true
+    path_lookahead_distance: 0.65
+    path_timeout: 15.0
+    path_heading_gain: 2.40
+    path_obstacle_turn_gain: 1.45
+    path_min_linear_velocity: 0.04
+    path_rotate_in_place_angle: 1.05
+    path_full_speed_angle: 0.10
+    path_slowdown_angle: 0.95
+    warning_distance: 0.7
+    stop_distance: 0.35
+    goal_angle_gain: 1.2
+    obstacle_avoidance_gain: 0.9
+    control_rate: 10.0
+    observation_timeout: 1.0
+    scan_timeout: 0.5
+    scan_front_angle_deg: 18.0
+    scan_depth_percentile: 15.0
+    scan_request_cooldown: 3.0

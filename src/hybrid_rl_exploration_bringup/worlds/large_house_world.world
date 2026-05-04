@@ -1,0 +1,42 @@
+<?xml version="1.0"?>
+<sdf version="1.6">
+  <world name="large_house_world">
+    <include><uri>model://sun</uri></include>
+    <include><uri>model://ground_plane</uri></include>
+
+    <physics name="default_physics" type="ode">
+      <max_step_size>0.001</max_step_size>
+      <real_time_update_rate>1000</real_time_update_rate>
+    </physics>
+
+    <!-- Outer shell: large house footprint, 28 m x 22 m. -->
+    <model name="outer_north"><static>true</static><pose>0 11 0.75 0 0 0</pose><link name="link"><collision name="collision"><geometry><box><size>28 0.22 1.5</size></box></geometry></collision><visual name="visual"><geometry><box><size>28 0.22 1.5</size></box></geometry><material><ambient>0.55 0.55 0.58 1</ambient><diffuse>0.55 0.55 0.58 1</diffuse></material></visual></link></model>
+    <model name="outer_south"><static>true</static><pose>0 -11 0.75 0 0 0</pose><link name="link"><collision name="collision"><geometry><box><size>28 0.22 1.5</size></box></geometry></collision><visual name="visual"><geometry><box><size>28 0.22 1.5</size></box></geometry><material><ambient>0.55 0.55 0.58 1</ambient><diffuse>0.55 0.55 0.58 1</diffuse></material></visual></link></model>
+    <model name="outer_east"><static>true</static><pose>14 0 0.75 0 0 0</pose><link name="link"><collision name="collision"><geometry><box><size>0.22 22 1.5</size></box></geometry></collision><visual name="visual"><geometry><box><size>0.22 22 1.5</size></box></geometry><material><ambient>0.55 0.55 0.58 1</ambient><diffuse>0.55 0.55 0.58 1</diffuse></material></visual></link></model>
+    <model name="outer_west"><static>true</static><pose>-14 0 0.75 0 0 0</pose><link name="link"><collision name="collision"><geometry><box><size>0.22 22 1.5</size></box></geometry></collision><visual name="visual"><geometry><box><size>0.22 22 1.5</size></box></geometry><material><ambient>0.55 0.55 0.58 1</ambient><diffuse>0.55 0.55 0.58 1</diffuse></material></visual></link></model>
+
+    <!-- Central hallway walls with door gaps. -->
+    <model name="hall_wall_south_left"><static>true</static><pose>-8 -3.2 0.75 0 0 0</pose><link name="link"><collision name="collision"><geometry><box><size>8.0 0.18 1.5</size></box></geometry></collision><visual name="visual"><geometry><box><size>8.0 0.18 1.5</size></box></geometry></visual></link></model>
+    <model name="hall_wall_south_right"><static>true</static><pose>6.5 -3.2 0.75 0 0 0</pose><link name="link"><collision name="collision"><geometry><box><size>11.0 0.18 1.5</size></box></geometry></collision><visual name="visual"><geometry><box><size>11.0 0.18 1.5</size></box></geometry></visual></link></model>
+    <model name="hall_wall_north_left"><static>true</static><pose>-6.0 3.2 0.75 0 0 0</pose><link name="link"><collision name="collision"><geometry><box><size>12.0 0.18 1.5</size></box></geometry></collision><visual name="visual"><geometry><box><size>12.0 0.18 1.5</size></box></geometry></visual></link></model>
+    <model name="hall_wall_north_right"><static>true</static><pose>8.3 3.2 0.75 0 0 0</pose><link name="link"><collision name="collision"><geometry><box><size>7.4 0.18 1.5</size></box></geometry></collision><visual name="visual"><geometry><box><size>7.4 0.18 1.5</size></box></geometry></visual></link></model>
+
+    <!-- Room dividers with openings. -->
+    <model name="west_lower_divider"><static>true</static><pose>-9.2 -7.2 0.75 0 0 0</pose><link name="link"><collision name="collision"><geometry><box><size>0.18 7.2 1.5</size></box></geometry></collision><visual name="visual"><geometry><box><size>0.18 7.2 1.5</size></box></geometry></visual></link></model>
+    <model name="west_upper_divider"><static>true</static><pose>-9.2 7.3 0.75 0 0 0</pose><link name="link"><collision name="collision"><geometry><box><size>0.18 7.0 1.5</size></box></geometry></collision><visual name="visual"><geometry><box><size>0.18 7.0 1.5</size></box></geometry></visual></link></model>
+    <model name="mid_lower_divider"><static>true</static><pose>-2.8 -7.2 0.75 0 0 0</pose><link name="link"><collision name="collision"><geometry><box><size>0.18 7.2 1.5</size></box></geometry></collision><visual name="visual"><geometry><box><size>0.18 7.2 1.5</size></box></geometry></visual></link></model>
+    <model name="mid_upper_divider"><static>true</static><pose>-1.2 7.3 0.75 0 0 0</pose><link name="link"><collision name="collision"><geometry><box><size>0.18 7.0 1.5</size></box></geometry></collision><visual name="visual"><geometry><box><size>0.18 7.0 1.5</size></box></geometry></visual></link></model>
+    <model name="east_lower_divider"><static>true</static><pose>4.0 -7.2 0.75 0 0 0</pose><link name="link"><collision name="collision"><geometry><box><size>0.18 7.2 1.5</size></box></geometry></collision><visual name="visual"><geometry><box><size>0.18 7.2 1.5</size></box></geometry></visual></link></model>
+    <model name="east_upper_divider"><static>true</static><pose>5.0 7.3 0.75 0 0 0</pose><link name="link"><collision name="collision"><geometry><box><size>0.18 7.0 1.5</size></box></geometry></collision><visual name="visual"><geometry><box><size>0.18 7.0 1.5</size></box></geometry></visual></link></model>
+
+    <!-- Furniture / clutter visible to RealSense. -->
+    <model name="sofa"><static>true</static><pose>-11.5 6.8 0.35 0 0 0.25</pose><link name="link"><collision name="collision"><geometry><box><size>2.2 0.8 0.7</size></box></geometry></collision><visual name="visual"><geometry><box><size>2.2 0.8 0.7</size></box></geometry><material><ambient>0.25 0.25 0.28 1</ambient><diffuse>0.25 0.25 0.28 1</diffuse></material></visual></link></model>
+    <model name="kitchen_island"><static>true</static><pose>-5.8 7.0 0.45 0 0 0</pose><link name="link"><collision name="collision"><geometry><box><size>2.2 1.2 0.9</size></box></geometry></collision><visual name="visual"><geometry><box><size>2.2 1.2 0.9</size></box></geometry></visual></link></model>
+    <model name="dining_table"><static>true</static><pose>1.8 7.2 0.35 0 0 0.35</pose><link name="link"><collision name="collision"><geometry><box><size>1.8 1.0 0.7</size></box></geometry></collision><visual name="visual"><geometry><box><size>1.8 1.0 0.7</size></box></geometry></visual></link></model>
+    <model name="bed_01"><static>true</static><pose>-12.0 -7.0 0.35 0 0 0</pose><link name="link"><collision name="collision"><geometry><box><size>2.4 1.6 0.7</size></box></geometry></collision><visual name="visual"><geometry><box><size>2.4 1.6 0.7</size></box></geometry></visual></link></model>
+    <model name="bed_02"><static>true</static><pose>0.4 -7.0 0.35 0 0 0.1</pose><link name="link"><collision name="collision"><geometry><box><size>2.2 1.4 0.7</size></box></geometry></collision><visual name="visual"><geometry><box><size>2.2 1.4 0.7</size></box></geometry></visual></link></model>
+    <model name="desk_01"><static>true</static><pose>7.0 -7.2 0.35 0 0 -0.25</pose><link name="link"><collision name="collision"><geometry><box><size>1.6 0.8 0.7</size></box></geometry></collision><visual name="visual"><geometry><box><size>1.6 0.8 0.7</size></box></geometry></visual></link></model>
+    <model name="bookshelf"><static>true</static><pose>11.2 6.2 0.75 0 0 0</pose><link name="link"><collision name="collision"><geometry><box><size>0.6 2.4 1.5</size></box></geometry></collision><visual name="visual"><geometry><box><size>0.6 2.4 1.5</size></box></geometry></visual></link></model>
+    <model name="plant_01"><static>true</static><pose>10.5 -1.0 0.45 0 0 0</pose><link name="link"><collision name="collision"><geometry><cylinder><radius>0.35</radius><length>0.9</length></cylinder></geometry></collision><visual name="visual"><geometry><cylinder><radius>0.35</radius><length>0.9</length></cylinder></geometry></visual></link></model>
+  </world>
+</sdf>

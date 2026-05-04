@@ -1,0 +1,33 @@
+recovery_manager_node:
+  ros__parameters:
+    use_sim_time: true
+    odom_topic: /odom
+    rl_cmd_vel_topic: /rl_cmd_vel
+    observation_topic: /rl_observation
+    scan_topic: /depth_scan
+    frontier_goal_topic: /frontier_goal
+    stuck_status_topic: /stuck_status
+    recovery_state_topic: /recovery_state
+    recovery_cmd_vel_topic: /recovery_cmd_vel
+    blacklist_frontier_topic: /blacklist_frontier
+    request_new_frontier_service: /request_new_frontier
+    sector_count: 36
+    depth_min: 0.2
+    depth_max: 5.0
+    blocked_distance: 0.45
+    side_blocked_distance: 0.65
+    blocked_time_threshold: 0.8
+    stuck_time_threshold: 4.0
+    stuck_distance_threshold: 0.05
+    min_command_velocity: 0.04
+    max_angular_for_stuck_check: 0.35
+    scan_timeout: 0.5
+    scan_front_angle_deg: 18.0
+    scan_depth_percentile: 15.0
+    stop_duration: 0.5
+    backup_duration: 1.5
+    backup_velocity: -0.14
+    rotate_scan_duration: 5.4
+    rotate_scan_velocity: 0.60
+    cooldown_duration: 2.0
+    timer_period: 0.1

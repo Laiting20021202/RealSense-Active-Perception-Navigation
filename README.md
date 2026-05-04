@@ -1,0 +1,331 @@
+# RealSense Active Perception Navigation
+
+ROS 2 Humble 的 RealSense-only 混合式導航框架（Global planning + RL local policy + safety）。
+
+本專案已整理為「單一資料夾可帶走」版本。  
+你只要上傳 / clone 這個資料夾即可，不再依賴外部 `DRL_robot_navigation_ros2` 模型路徑。
+
+---
+
+## 1. 專案目標
+
+本系統提供兩種主模式：
+
+1. **Map-based Goal Navigation（建議 Stretch3 實機先用）**
+   - 使用 `map_server + AMCL` 做定位
+   - Global path 走 A*
+   - Local control 走 TD3 actor（可切 heuristic）
+   - 所有控制都通過 `safety_filter`
+   - 支援「initial pose 只給大概，AMCL 自動修正」
+
+2. **Mapless Goal Navigation（RL 訓練 / 泛化）**
+   - 不依賴預先地圖進行 local 決策
+   - 可沿路累積掃描可視化 map（僅顯示/記錄）
+
+---
+
+## 2. 已內嵌資源（可直接帶到 Stretch3）
+
+### TD3 模型（已放進專案）
+
+- `src/rl_local_planner/models/td3_velodyne_actor.pth`
+
+`drl_goal_planner_node` 會優先用相對路徑 `models/td3_velodyne_actor.pth`，並在 install 後從 `share/rl_local_planner/models/` 讀取，不再需要外部絕對路徑。
+
+---
+
+## 3. 主要套件與功能
+
+- `realsense_observation`
+  - RealSense depth -> sector observation
+  - 發布 `/rl_observation`、debug image/markers
+
+- `active_perception`
+  - 左右掃視（pan joint 或 base 微旋轉）
+  - 發布 `/head_swing_state`、`/scan_cmd_vel`
+
+- `frontier_global_planner`
+  - Frontier 偵測/聚類/打分
+  - 發布 `/frontier_goal` 與 RViz markers
+
+- `rl_local_planner`
+  - `drl_goal_planner_node`（A* global + TD3 local）
+  - `drl_mapless_goal_planner_node`（mapless local）
+  - `rl_local_planner_node`（heuristic/RL 介面）
+  - 訓練/評估 script
+
+- `recovery_manager`
+  - stuck 檢測與恢復狀態機
+
+- `safety_filter`
+  - 最終速度仲裁 + 近障安全限制
+  - 輸出唯一控制 `/cmd_vel`（或 Stretch3 remap topic）
+
+- `hybrid_rl_exploration_bringup`
+  - launch / config / rviz / worlds / model
+
+---
+
+## 4. 這次新增的 Stretch3 部署能力
+
+### 新增 launch
+
+- `bringup_stretch3_goal_navigation.launch.py`
+  - RealSense depth -> `/depth_scan`
+  - 啟動 `nav2_map_server + nav2_amcl + lifecycle_manager`
+  - 啟動 `drl_goal_planner_node`（topic map source + AMCL pose correction）
+  - 啟動 `safety_filter_node`
+  - 可直接 RViz 點 `2D Goal Pose`
+
+- `bringup_stretch3_mapless_navigation.launch.py`
+  - 不依賴預先地圖，直接 mapless goal navigation
+
+### 新增 config
+
+- `config/amcl_realsense.yaml`
+- `config/drl_goal_planner_stretch3.yaml`
+
+### `drl_goal_planner_node` 強化
+
+1. **支援 topic map 規劃來源**
+   - `planning_map_source: topic`
+   - `planning_map_topic: /map`
+   - 可直接使用 `map_server` / SLAM 產生的 OccupancyGrid 做 A*
+
+2. **支援 AMCL pose 校正**
+   - `use_localization_pose: true`
+   - 訂閱 `/amcl_pose`
+   - initial pose 有誤差時，透過 AMCL 收斂修正後，planner 用修正後位置導航
+
+3. **TD3 模型路徑可攜**
+   - 相對路徑 + package share 解析
+
+4. **狀態可觀測**
+   - `/td3_status` 現在包含 `pose_source=amcl|odom|none`
+
+---
+
+## 5. 安裝與建置（本機 / Stretch3）
+
+> 注意：工作路徑含空白，指令要加引號。
+
+```bash
+cd "/home/laiting/Desktop/NTHU_HRC_lab/navigation_rl/RealSense Active Perception Navigation"
+source /opt/ros/humble/setup.bash
+colcon build --symlink-install
+source install/setup.bash
+```
+
+---
+
+## 6. 部署前完整性檢查
+
+```bash
+cd "/home/laiting/Desktop/NTHU_HRC_lab/navigation_rl/RealSense Active Perception Navigation"
+./scripts/verify_deploy_bundle.sh
+```
+
+你應該看到：
+- TD3 model 檔案存在
+- Stretch3 launch 檔存在
+- AMCL / stretch3 config 存在
+
+---
+
+## 7. Stretch3 實機部署流程（Map-based，含 initial pose 修正）
+
+### 7.1 前置條件
+
+1. Stretch3 底盤/驅動節點已啟動，能提供：
+   - odom topic（例如 `/stretch/odom`）
+   - 底盤速度輸入 topic（例如 `/stretch/cmd_vel`）
+2. RealSense ROS2 driver 已啟動，且有 depth + camera_info topic
+3. 已有 2D 地圖 YAML（`map.yaml` + 對應 pgm/png）
+
+### 7.2 啟動導航
+
+```bash
+cd "/home/laiting/Desktop/NTHU_HRC_lab/navigation_rl/RealSense Active Perception Navigation"
+source /opt/ros/humble/setup.bash
+source install/setup.bash
+
+ros2 launch hybrid_rl_exploration_bringup bringup_stretch3_goal_navigation.launch.py \
+  map_yaml:=/absolute/path/to/your_map.yaml \
+  odom_topic:=/stretch/odom \
+  cmd_vel_topic:=/stretch/cmd_vel \
+  depth_topic:=/camera/camera/depth/image_rect_raw \
+  camera_info_topic:=/camera/camera/depth/camera_info \
+  depth_output_frame:=base_link \
+  scan_topic:=/depth_scan \
+  goal_topic:=/goal_pose
+```
+
+### 7.3 給 initial pose（可有誤差）
+
+在 RViz 用 `2D Pose Estimate` 給大概位置與朝向（不用非常準）。  
+AMCL 會用 `/depth_scan` + map 自動收斂修正，之後 `drl_goal_planner_node` 使用 `/amcl_pose` 進行規劃。
+
+### 7.4 下 goal
+
+在 RViz 用 `2D Goal Pose`。
+
+---
+
+## 8. 關鍵驗證指令（實機必跑）
+
+### 8.1 確認 TD3 模型真的載入
+
+看啟動 log 應出現：
+
+- `Loaded TD3 actor: .../td3_velodyne_actor.pth`
+- `local_mode=td3_torch`
+
+### 8.2 確認 TD3 狀態與姿態來源
+
+```bash
+ros2 topic echo /td3_status --once
+```
+
+預期：
+- `td3_loaded=True`
+- `pose_source=amcl`（localization 收斂後）
+
+### 8.3 確認 local planner / global planner 都有輸出
+
+```bash
+ros2 topic echo /global_plan --once
+ros2 topic echo /td3_local_path --once
+```
+
+### 8.4 確認安全層為唯一最終輸出
+
+```bash
+ros2 topic echo /rl_cmd_vel --once
+ros2 topic echo /cmd_vel --once
+ros2 topic echo /safety_filter_state --once
+```
+
+---
+
+## 9. Mapless 模式（不使用預設地圖）
+
+```bash
+ros2 launch hybrid_rl_exploration_bringup bringup_stretch3_mapless_navigation.launch.py \
+  odom_topic:=/stretch/odom \
+  cmd_vel_topic:=/stretch/cmd_vel \
+  depth_topic:=/camera/camera/depth/image_rect_raw \
+  camera_info_topic:=/camera/camera/depth/camera_info \
+  depth_output_frame:=base_link \
+  scan_topic:=/depth_scan
+```
+
+這個模式可做泛化與決策訓練，不需要預載 map。
+
+---
+
+## 10. RL 訓練與評估
+
+### 訓練（目前以環境流程與介面為主）
+
+```bash
+ros2 run rl_local_planner train_rl_policy --dry-run
+```
+
+或：
+
+```bash
+ros2 launch hybrid_rl_exploration_bringup train_rl_exploration.launch.py dry_run:=true
+```
+
+### 評估
+
+```bash
+ros2 run rl_local_planner evaluate_policy --episodes 10 --output-dir runs/realsense_exploration_eval
+```
+
+輸出：
+- `evaluation_metrics.csv`
+- `evaluation_metrics.json`
+
+---
+
+## 11. 參數與調校重點
+
+### `drl_goal_planner_stretch3.yaml`
+
+- `use_localization_pose`: `true`（初始位姿誤差修正核心）
+- `planning_map_source`: `topic`
+- `planning_map_topic`: `/map`
+- `map_frame`: `map`
+- `td3_actor_path`: `models/td3_velodyne_actor.pth`
+
+### `safety_filter.yaml`
+
+- `hard_stop_distance`
+- `stop_distance`
+- `warning_distance`
+- `side_warning_distance`
+
+若實機太保守/太常停，可小幅調低 `warning_distance`。  
+若仍有撞牆風險，先調高 `hard_stop_distance` 與 `stop_distance`。
+
+---
+
+## 12. 常見問題
+
+### Q1. 只會轉、不前進
+
+先看：
+```bash
+ros2 topic echo /td3_status --once
+ros2 topic echo /safety_filter_state --once
+```
+若 `safety_filter_state` 長期 `emergency_turn` / `stop_front`，代表前方深度太近或 scan frame/TF 有誤。
+
+### Q2. TD3 路線沒顯示
+
+確認 RViz 有勾 `TD3 Local Path`（topic `/td3_local_path`），並檢查：
+```bash
+ros2 topic hz /td3_local_path
+```
+
+### Q3. initial pose 給了還是飄
+
+檢查：
+- `/amcl_pose` 是否有更新
+- `map -> odom -> base_link` TF 是否連通
+- depth scan frame 是否與 TF 一致（`depth_output_frame`）
+
+---
+
+## 13. 建議 GitHub 上傳內容
+
+你可以直接上傳整個資料夾。  
+若要減小 repo 體積，建議不要上傳 `build/`, `install/`, `log/`（可重建）。
+
+必要保留：
+- `src/`
+- `scripts/verify_deploy_bundle.sh`
+- `README.md`
+
+---
+
+## 14. 一鍵重點指令
+
+```bash
+# build
+colcon build --symlink-install
+
+# source
+source install/setup.bash
+
+# Stretch3 + 地圖 + AMCL + TD3 local
+ros2 launch hybrid_rl_exploration_bringup bringup_stretch3_goal_navigation.launch.py map_yaml:=/abs/path/map.yaml
+
+# topic check
+ros2 topic list
+ros2 topic echo /rl_observation --once
+ros2 topic echo /td3_status --once
+ros2 topic echo /cmd_vel --once
+```
+
