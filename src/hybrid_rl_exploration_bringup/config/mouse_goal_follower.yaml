@@ -1,0 +1,19 @@
+mouse_goal_follower_node:
+  ros__parameters:
+    use_sim_time: true
+    goal_topic: /goal_pose
+    clicked_point_topic: /clicked_point
+    odom_topic: /odom
+    marker_frame: odom
+    marker_namespace: mouse_goal
+    marker_name: td3_mouse_goal
+    marker_scale: 1.5
+    marker_z: 0.35
+    publish_rate: 15.0
+    publish_when_idle: true
+    align_goal_yaw_to_robot: true
+    accept_external_goal_updates: true
+    seed_goal_from_odom: false
+    spawn_ahead_distance: 1.0
+    default_goal_x: 8.0
+    default_goal_y: 8.0

@@ -76,7 +76,8 @@ class ReferenceMapPublisherNode(Node):
         root = ET.parse(world_file).getroot()
         obstacles: List[object] = []
         for model in root.findall(".//model"):
-            if model.get("name", "").lower() in {"ground_plane", "sun"}:
+            model_name = model.get("name", "").lower()
+            if model_name in {"ground_plane", "sun"} or model_name.startswith("ped_box_"):
                 continue
             mx, my, _, _, _, myaw = parse_pose(model.findtext("pose"))
             for collision in model.findall(".//collision"):

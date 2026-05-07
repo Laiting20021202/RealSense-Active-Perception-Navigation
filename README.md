@@ -29,8 +29,9 @@ ROS 2 Humble 的 RealSense-only 混合式導航框架（Global planning + RL loc
 ### TD3 模型（已放進專案）
 
 - `src/rl_local_planner/models/td3_velodyne_actor.pth`
+- `src/rl_local_planner/models/rtd3_velodyne_candidate_20260506_201446_t332765_sr0.80.tar.gz` (LSTM / RTD3)
 
-`drl_goal_planner_node` 會優先用相對路徑 `models/td3_velodyne_actor.pth`，並在 install 後從 `share/rl_local_planner/models/` 讀取，不再需要外部絕對路徑。
+`drl_goal_planner_node` 會用 config 指定的相對路徑（目前預設為上面的 `rtd3...tar.gz`），並在 install 後從 `share/rl_local_planner/models/` 讀取，不再需要外部絕對路徑。
 
 ---
 
@@ -237,6 +238,37 @@ ros2 run rl_local_planner train_rl_policy --dry-run
 ros2 launch hybrid_rl_exploration_bringup train_rl_exploration.launch.py dry_run:=true
 ```
 
+---
+
+## 11. TD3 滑鼠追隨測試（不使用 A*）
+
+新增 launch：
+
+- `follow_td3_mouse_goal.launch.py`
+
+用途：
+
+- Global planner 關閉（`use_global_planner=false`）
+- local planner 僅使用 TD3 actor
+- 目標由 RViz 滑鼠互動控制（Interactive Marker / Publish Point / 2D Goal Pose）
+- 跟隨目標 topic 與一般導航分離：`/td3_follow_goal`
+- 啟動前自動清理舊 Gazebo/導航程序（`clean_start=true` 預設）
+- 自動選擇可用 `GAZEBO_MASTER_URI`，避免舊 `gzserver` port 衝突
+
+啟動：
+
+```bash
+ros2 launch hybrid_rl_exploration_bringup follow_td3_mouse_goal.launch.py
+```
+
+操作：
+
+1. RViz 左側保持 `Mouse Goal Marker` 顯示為啟用（topic: `/mouse_goal/update`）。
+2. 用上方 `Interact` 工具直接拖曳紅色目標標記（TD3 Goal）。
+3. 或用 `Publish Point` 工具點擊地面（`/clicked_point`）更新目標。
+4. 或用 `2D Goal Pose`（此 launch 已改成發佈到 `/td3_follow_goal`）。
+5. 機器人會持續追隨移動中的目標（goal pose 連續更新）。
+
 ### 評估
 
 ```bash
@@ -281,6 +313,24 @@ ros2 topic echo /td3_status --once
 ros2 topic echo /safety_filter_state --once
 ```
 若 `safety_filter_state` 長期 `emergency_turn` / `stop_front`，代表前方深度太近或 scan frame/TF 有誤。
+
+再確認目標是否有進來（follow 模式）：
+```bash
+ros2 topic echo /td3_follow_goal --once
+ros2 topic echo /cmd_vel
+```
+
+### Q0. RViz 顯示 `No Image` / 沒地圖 / 不會動
+
+通常是舊 Gazebo 殘留或 spawn 沒成功。先看：
+```bash
+ros2 topic list | rg -E '/camera/image_raw|/camera/depth/image_rect_raw|/depth_scan|/odom|/map'
+```
+
+再重啟 follow launch（預設已自動清理）：
+```bash
+ros2 launch hybrid_rl_exploration_bringup follow_td3_mouse_goal.launch.py clean_start:=true
+```
 
 ### Q2. TD3 路線沒顯示
 
@@ -328,4 +378,3 @@ ros2 topic echo /rl_observation --once
 ros2 topic echo /td3_status --once
 ros2 topic echo /cmd_vel --once
 ```
-

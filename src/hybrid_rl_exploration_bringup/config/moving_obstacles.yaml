@@ -1,0 +1,13 @@
+moving_obstacle_controller_node:
+  ros__parameters:
+    use_sim_time: true
+    enabled: true
+    update_rate_hz: 15.0
+    stop_on_shutdown: true
+    max_linear_speed: 0.8
+
+    obstacle_names: ["ped_box_1", "ped_box_2", "ped_box_3"]
+    motion_axis: ["y", "x", "y"]
+    amplitudes: [2.2, 1.8, 1.5]
+    periods: [11.0, 9.0, 8.5]
+    phase_offsets: [0.0, 1.57, 3.14]

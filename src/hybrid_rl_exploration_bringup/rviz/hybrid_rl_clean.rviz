@@ -173,6 +173,24 @@ Visualization Manager:
         Value: /goal_pose
       Value: true
     - Alpha: 1
+      Class: rviz_default_plugins/Marker
+      Enabled: true
+      Name: Follow Goal Marker
+      Namespaces:
+        td3_follow_goal: true
+      Topic:
+        Value: /td3_follow_goal_marker
+      Value: true
+    - Class: rviz_default_plugins/InteractiveMarkers
+      Enabled: true
+      Name: Mouse Goal Marker
+      Show Axes: false
+      Show Descriptions: true
+      Show Visual Aids: true
+      Update Topic:
+        Value: /mouse_goal/update
+      Value: true
+    - Alpha: 1
       Class: rviz_default_plugins/Pose
       Color: 0; 255; 120
       Enabled: false
@@ -208,6 +226,10 @@ Visualization Manager:
     - Class: rviz_default_plugins/MoveCamera
     - Class: rviz_default_plugins/Select
     - Class: rviz_default_plugins/Measure
+    - Class: rviz_default_plugins/PublishPoint
+      Single click: true
+      Topic:
+        Value: /clicked_point
     - Class: rviz_default_plugins/SetGoal
       Topic:
         Value: /goal_pose

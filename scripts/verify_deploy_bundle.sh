@@ -8,6 +8,7 @@ echo "[check] workspace: ${ROOT_DIR}"
 
 required_files=(
   "src/rl_local_planner/models/td3_velodyne_actor.pth"
+  "src/rl_local_planner/models/rtd3_velodyne_candidate_20260506_201446_t332765_sr0.80.tar.gz"
   "src/hybrid_rl_exploration_bringup/launch/bringup_stretch3_goal_navigation.launch.py"
   "src/hybrid_rl_exploration_bringup/launch/bringup_stretch3_mapless_navigation.launch.py"
   "src/hybrid_rl_exploration_bringup/config/amcl_realsense.yaml"

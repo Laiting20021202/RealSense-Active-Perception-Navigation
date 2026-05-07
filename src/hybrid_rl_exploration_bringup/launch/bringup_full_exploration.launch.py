@@ -30,6 +30,7 @@ def generate_launch_description():
     use_slam = LaunchConfiguration("use_slam")
     use_odom_mapper = LaunchConfiguration("use_odom_mapper")
     use_depth_debug_mapper = LaunchConfiguration("use_depth_debug_mapper")
+    enable_moving_obstacles = LaunchConfiguration("enable_moving_obstacles")
     autostart_exploration = LaunchConfiguration("autostart_exploration")
     x_pose = LaunchConfiguration("x_pose")
     y_pose = LaunchConfiguration("y_pose")
@@ -47,6 +48,7 @@ def generate_launch_description():
             DeclareLaunchArgument("use_slam", default_value="false"),
             DeclareLaunchArgument("use_odom_mapper", default_value="true"),
             DeclareLaunchArgument("use_depth_debug_mapper", default_value="false"),
+            DeclareLaunchArgument("enable_moving_obstacles", default_value="true"),
             DeclareLaunchArgument("autostart_exploration", default_value="true"),
             DeclareLaunchArgument("x_pose", default_value="-12.0"),
             DeclareLaunchArgument("y_pose", default_value="0.0"),
@@ -86,6 +88,14 @@ def generate_launch_description():
                     yaw,
                 ],
                 output="screen",
+            ),
+            Node(
+                package="hybrid_rl_exploration_bringup",
+                executable="moving_obstacle_controller_node",
+                name="moving_obstacle_controller_node",
+                output="screen",
+                condition=IfCondition(enable_moving_obstacles),
+                parameters=[config("moving_obstacles.yaml"), {"use_sim_time": use_sim_time}],
             ),
             Node(
                 package="depthimage_to_laserscan",

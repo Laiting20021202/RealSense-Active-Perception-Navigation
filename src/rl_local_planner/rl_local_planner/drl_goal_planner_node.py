@@ -1,7 +1,10 @@
 import heapq
+import json
 import math
 import os
+import tarfile
 import xml.etree.ElementTree as ET
+from collections import deque
 from dataclasses import dataclass
 from typing import Dict, Iterable, List, Optional, Tuple
 
@@ -76,6 +79,35 @@ class TD3Actor(nn.Module):
         return torch.tanh(self.layer_3(state))
 
 
+class RTD3LSTMActor(nn.Module):
+    """Recurrent TD3 actor (feature -> LSTM -> MLP head -> tanh action)."""
+
+    def __init__(
+        self,
+        state_dim: int,
+        action_dim: int,
+        feature_dim: int = 256,
+        lstm_hidden_dim: int = 256,
+    ) -> None:
+        super().__init__()
+        self.feature = nn.Linear(state_dim, feature_dim)
+        self.lstm = nn.LSTM(feature_dim, lstm_hidden_dim, batch_first=True)
+        self.head = nn.Sequential(
+            nn.Linear(lstm_hidden_dim, 256),
+            nn.ReLU(),
+            nn.Linear(256, 128),
+            nn.ReLU(),
+            nn.Linear(128, action_dim),
+        )
+
+    def forward(self, seq_state):
+        # seq_state: [B, T, state_dim]
+        x = F.relu(self.feature(seq_state))
+        x, _ = self.lstm(x)
+        x = x[:, -1, :]
+        return torch.tanh(self.head(x))
+
+
 class DRLGoalPlannerNode(Node):
     """DRL-style goal navigation using odom, RealSense-derived LaserScan, and a known Gazebo world map.
 
@@ -105,6 +137,7 @@ class DRLGoalPlannerNode(Node):
         self.declare_parameter("planning_map_unknown_is_occupied", True)
         self.declare_parameter("publish_planner_map", True)
         self.declare_parameter("planning_map_timeout", 2.0)
+        self.declare_parameter("use_global_planner", True)
         self.declare_parameter("path_topic", "/global_plan")
         self.declare_parameter("local_path_topic", "/td3_local_path")
         self.declare_parameter("marker_topic", "/drl_goal_markers")
@@ -166,6 +199,7 @@ class DRLGoalPlannerNode(Node):
         )
         self.publish_planner_map = bool(self.get_parameter("publish_planner_map").value)
         self.planning_map_timeout = float(self.get_parameter("planning_map_timeout").value)
+        self.use_global_planner = bool(self.get_parameter("use_global_planner").value)
         self.goal_tolerance = float(self.get_parameter("goal_tolerance").value)
         self.lookahead_distance = float(self.get_parameter("lookahead_distance").value)
         self.max_linear_velocity = float(self.get_parameter("max_linear_velocity").value)
@@ -227,7 +261,14 @@ class DRLGoalPlannerNode(Node):
         self.local_path_world: List[Tuple[float, float]] = []
         self.last_td3_action: Tuple[float, float] = (0.0, 0.0)
         self.last_status_publish_time = -1e9
+        self.last_goal_log_time = -1e9
         self.active_pose_source = "none"
+        self.policy_kind = "none"
+        self.policy_state_dim = self.sector_count + 4
+        self.policy_sector_count = self.sector_count
+        self.rtd3_seq_len = 1
+        self.rtd3_state_buffer = deque(maxlen=1)
+        self.loaded_model_path = self.td3_actor_path
 
         self.cmd_pub = self.create_publisher(Twist, str(self.get_parameter("cmd_topic").value), 10)
         self.map_pub = self.create_publisher(OccupancyGrid, str(self.get_parameter("map_topic").value), 1)
@@ -270,13 +311,14 @@ class DRLGoalPlannerNode(Node):
             self.get_logger().info(
                 "DRL-style goal planner ready: "
                 f"planning_map_source=topic ('{self.planning_map_topic}'), "
-                f"local_mode={self.local_planner_mode}"
+                f"local_mode={self.local_planner_mode}, use_global_planner={self.use_global_planner}"
             )
         else:
             self.get_logger().info(
                 "DRL-style goal planner ready: "
                 f"world='{os.path.basename(self.world_file)}', map={self.width}x{self.height}, "
-                f"obstacles={len(self.obstacles)}, local_mode={self.local_planner_mode}"
+                f"obstacles={len(self.obstacles)}, local_mode={self.local_planner_mode}, "
+                f"use_global_planner={self.use_global_planner}"
             )
         if self.use_localization_pose:
             self.get_logger().info(
@@ -303,6 +345,43 @@ class DRLGoalPlannerNode(Node):
             return candidate
         return path
 
+    def resolve_actor_file_and_metadata(self, configured_path: str) -> Tuple[str, Dict[str, object]]:
+        """Resolve actor source from .pth file or packaged .tar.gz checkpoint bundle."""
+        path = configured_path
+        metadata: Dict[str, object] = {}
+        if path.endswith(".tar.gz"):
+            cache_root = os.path.join(os.path.expanduser("~"), ".ros", "hybrid_rl_model_cache")
+            archive_name = os.path.basename(path)[:-7]  # drop .tar.gz
+            extract_dir = os.path.join(cache_root, archive_name)
+            root_dir = os.path.join(extract_dir, archive_name)
+            os.makedirs(cache_root, exist_ok=True)
+            actor_candidate = os.path.join(root_dir, "current_checkpoint", "actor.pth")
+            if not os.path.exists(actor_candidate):
+                with tarfile.open(path, "r:gz") as tf:
+                    tf.extractall(extract_dir)
+            actor_candidate = os.path.join(root_dir, "current_checkpoint", "actor.pth")
+            if not os.path.exists(actor_candidate):
+                actor_candidate = os.path.join(root_dir, "saved_best_from_training", "actor.pth")
+            if not os.path.exists(actor_candidate):
+                raise FileNotFoundError(
+                    f"Cannot find actor.pth inside archive '{path}'. "
+                    "Expected current_checkpoint/actor.pth or saved_best_from_training/actor.pth."
+                )
+            meta_paths = [
+                os.path.join(root_dir, "saved_best_from_training", "metadata.json"),
+                os.path.join(root_dir, "metrics_summary.json"),
+            ]
+            for meta_path in meta_paths:
+                if os.path.exists(meta_path):
+                    try:
+                        with open(meta_path, "r", encoding="utf-8") as handle:
+                            metadata.update(json.load(handle))
+                    except Exception:
+                        pass
+            self.get_logger().info(f"Using actor from archive: {actor_candidate}")
+            return actor_candidate, metadata
+        return path, metadata
+
     def load_world_obstacles(self, world_file: str) -> List[object]:
         if not world_file or not os.path.exists(world_file):
             self.get_logger().warn(f"world_file is missing or not found: '{world_file}'")
@@ -311,7 +390,8 @@ class DRLGoalPlannerNode(Node):
         root = ET.parse(world_file).getroot()
         obstacles: List[object] = []
         for model in root.findall(".//model"):
-            if model.get("name", "").lower() in {"ground_plane", "sun"}:
+            model_name = model.get("name", "").lower()
+            if model_name in {"ground_plane", "sun"} or model_name.startswith("ped_box_"):
                 continue
             mx, my, _, _, _, myaw = parse_pose(model.findtext("pose"))
             for collision in model.findall(".//collision"):
@@ -437,29 +517,91 @@ class DRLGoalPlannerNode(Node):
             self.local_planner_mode = "heuristic"
             return
         try:
-            state_dim = self.sector_count + 4
+            actor_file, metadata = self.resolve_actor_file_and_metadata(self.td3_actor_path)
+            if not os.path.exists(actor_file):
+                raise FileNotFoundError(f"Resolved actor file not found: {actor_file}")
             self.td3_device = torch.device(self.td3_model_device)
-            actor = TD3Actor(state_dim=state_dim, action_dim=2).to(self.td3_device)
-            state_dict = torch.load(self.td3_actor_path, map_location=self.td3_device)
-            actor.load_state_dict(state_dict)
+            state_dict = torch.load(actor_file, map_location=self.td3_device)
+            if not isinstance(state_dict, dict):
+                raise TypeError(f"Unexpected actor object type: {type(state_dict)}")
+
+            if any(str(k).startswith("lstm.") for k in state_dict.keys()):
+                state_dim = int(state_dict["feature.weight"].shape[1])
+                feature_dim = int(state_dict["feature.weight"].shape[0])
+                lstm_hidden_dim = int(state_dict["lstm.weight_hh_l0"].shape[1])
+                action_dim = int(state_dict["head.4.weight"].shape[0])
+                actor = RTD3LSTMActor(
+                    state_dim=state_dim,
+                    action_dim=action_dim,
+                    feature_dim=feature_dim,
+                    lstm_hidden_dim=lstm_hidden_dim,
+                ).to(self.td3_device)
+                self.policy_kind = "rtd3_lstm"
+                self.rtd3_seq_len = max(1, int(metadata.get("seq_len", 10)))
+                self.rtd3_state_buffer = deque(maxlen=self.rtd3_seq_len)
+            else:
+                state_dim = int(state_dict["layer_1.weight"].shape[1])
+                action_dim = int(state_dict["layer_3.weight"].shape[0])
+                actor = TD3Actor(state_dim=state_dim, action_dim=action_dim).to(self.td3_device)
+                self.policy_kind = "td3_mlp"
+                self.rtd3_seq_len = 1
+                self.rtd3_state_buffer = deque(maxlen=1)
+
+            self.policy_state_dim = state_dim
+            self.policy_sector_count = max(4, self.policy_state_dim - 4)
+            if self.policy_sector_count != self.sector_count:
+                self.get_logger().warn(
+                    f"Policy expects {self.policy_sector_count} scan sectors (state_dim={self.policy_state_dim}), "
+                    f"while config sector_count is {self.sector_count}. Using policy sector count for inference."
+                )
+
+            actor.load_state_dict(state_dict, strict=True)
             actor.eval()
             self.td3_actor = actor
-            self.get_logger().info(f"Loaded TD3 actor: {self.td3_actor_path}")
+            self.loaded_model_path = actor_file
+            self.get_logger().info(
+                f"Loaded {self.policy_kind} actor: {self.loaded_model_path} "
+                f"(state_dim={self.policy_state_dim}, seq_len={self.rtd3_seq_len})"
+            )
         except Exception as exc:
             self.get_logger().warn(
                 f"Failed to load TD3 actor ({exc}); falling back to heuristic local planner."
             )
             self.td3_actor = None
+            self.policy_kind = "none"
             self.local_planner_mode = "heuristic"
 
     def goal_callback(self, msg: PoseStamped) -> None:
+        previous_goal = self.goal
+        jump_distance = float("inf")
+        if previous_goal is not None:
+            jump_distance = math.hypot(
+                msg.pose.position.x - previous_goal.pose.position.x,
+                msg.pose.position.y - previous_goal.pose.position.y,
+            )
+
+        # In mouse-tracking mode the goal can be streamed at high rate.
+        # Ignore near-identical updates to avoid resetting policy state.
+        if previous_goal is not None and jump_distance < 0.03:
+            self.goal = msg
+            return
+
         self.goal = msg
         self.goal_reached = False
-        self.last_plan_time = -1e9
-        self.local_path_world = []
-        self.get_logger().info(
-            f"Received goal: ({msg.pose.position.x:.2f}, {msg.pose.position.y:.2f}) frame='{msg.header.frame_id}'"
-        )
+        # Only hard-reset planning/policy context for large jumps.
+        if jump_distance > 0.5:
+            self.last_plan_time = -1e9
+            self.local_path_world = []
+            self.rtd3_state_buffer.clear()
+
+        now = self.now_sec()
+        if now - self.last_goal_log_time > 0.8:
+            self.last_goal_log_time = now
+            jump_text = "new" if previous_goal is None else f"{jump_distance:.2f} m"
+            self.get_logger().info(
+                f"Received goal: ({msg.pose.position.x:.2f}, {msg.pose.position.y:.2f}) "
+                f"frame='{msg.header.frame_id}', jump={jump_text}"
+            )
 
     def odom_callback(self, msg: Odometry) -> None:
         p = msg.pose.pose.position
@@ -520,7 +662,7 @@ class DRLGoalPlannerNode(Node):
     def control_callback(self) -> None:
         self.publish_map()
         now = self.now_sec()
-        if self.planning_map_source == "topic":
+        if self.use_global_planner and self.planning_map_source == "topic":
             if (not self.external_map_ready) or (now - self.last_map_update_time > self.planning_map_timeout):
                 self.path_cells = []
                 self.path_world = []
@@ -543,6 +685,7 @@ class DRLGoalPlannerNode(Node):
             self.goal_reached = True
             self.path_cells = []
             self.path_world = []
+            self.rtd3_state_buffer.clear()
             self.publish_cmd(0.0, 0.0, 1.0)
             self.publish_path()
             self.publish_local_path()
@@ -552,17 +695,24 @@ class DRLGoalPlannerNode(Node):
             self.publish_td3_status(force=True)
             return
 
-        if not self.path_world or now - self.last_plan_time >= self.replan_period:
-            self.plan_to_goal(robot_x, robot_y, goal_x, goal_y)
+        if self.use_global_planner:
+            if not self.path_world or now - self.last_plan_time >= self.replan_period:
+                self.plan_to_goal(robot_x, robot_y, goal_x, goal_y)
 
-        if not self.path_world:
-            heading = math.atan2(goal_y - robot_y, goal_x - robot_x)
-            angular = np.clip(self.heading_gain * wrap_angle(heading - robot_yaw), -0.45, 0.45)
-            self.publish_cmd(0.0, float(angular), 0.2)
-            self.publish_local_markers((goal_x, goal_y))
-            return
+            if not self.path_world:
+                heading = math.atan2(goal_y - robot_y, goal_x - robot_x)
+                angular = np.clip(self.heading_gain * wrap_angle(heading - robot_yaw), -0.45, 0.45)
+                self.publish_cmd(0.0, float(angular), 0.2)
+                self.publish_local_markers((goal_x, goal_y))
+                return
 
-        target_x, target_y = self.select_lookahead(robot_x, robot_y)
+            target_x, target_y = self.select_lookahead(robot_x, robot_y)
+        else:
+            # A*-free mode: TD3/heuristic directly tracks the user goal.
+            self.path_cells = []
+            self.path_world = []
+            target_x, target_y = goal_x, goal_y
+
         if self.local_planner_mode == "td3_torch" and self.td3_actor is not None:
             linear, angular, confidence = self.td3_policy_action(
                 robot_x=robot_x,
@@ -712,7 +862,9 @@ class DRLGoalPlannerNode(Node):
         goal_x: float,
         goal_y: float,
     ) -> Tuple[float, float, float]:
-        sectors = self.scan_sectors(cap_range=self.td3_state_scan_cap)
+        sectors = self.scan_sectors(
+            cap_range=self.td3_state_scan_cap, count=self.policy_sector_count
+        )
         front_min, left_min, right_min = self.scan_clearances(sectors)
 
         use_x, use_y = (target_x, target_y) if self.td3_use_path_subgoal else (goal_x, goal_y)
@@ -742,7 +894,19 @@ class DRLGoalPlannerNode(Node):
         self.last_td3_state = state
 
         with torch.no_grad():
-            tensor = torch.tensor(state, dtype=torch.float32, device=self.td3_device).unsqueeze(0)
+            if self.policy_kind == "rtd3_lstm":
+                self.rtd3_state_buffer.append(state.copy())
+                seq = list(self.rtd3_state_buffer)
+                if len(seq) < self.rtd3_seq_len:
+                    pad = [seq[0].copy()] * (self.rtd3_seq_len - len(seq))
+                    seq = pad + seq
+                seq_np = np.stack(seq, axis=0).astype(np.float32)  # [T, state_dim]
+                tensor = (
+                    torch.tensor(seq_np, dtype=torch.float32, device=self.td3_device)
+                    .unsqueeze(0)
+                )  # [1, T, state_dim]
+            else:
+                tensor = torch.tensor(state, dtype=torch.float32, device=self.td3_device).unsqueeze(0)
             action = self.td3_actor(tensor).detach().cpu().numpy().reshape(-1)
 
         raw_linear = float(np.clip((action[0] + 1.0) * 0.5, 0.0, 1.0))
@@ -782,16 +946,17 @@ class DRLGoalPlannerNode(Node):
         self.last_td3_action = (float(linear), float(angular))
         return float(linear), float(angular), float(confidence)
 
-    def scan_sectors(self, cap_range: Optional[float] = None) -> np.ndarray:
+    def scan_sectors(self, cap_range: Optional[float] = None, count: Optional[int] = None) -> np.ndarray:
         cap = self.scan_max_range if cap_range is None else float(cap_range)
-        sectors = np.full(self.sector_count, cap, dtype=np.float32)
+        sector_count = self.sector_count if count is None else max(3, int(count))
+        sectors = np.full(sector_count, cap, dtype=np.float32)
         if self.latest_scan is None or self.now_sec() - self.latest_scan_time > self.scan_timeout:
             return sectors
 
         msg = self.latest_scan
         left_edge = -math.pi / 2 - self.scan_edge_padding_rad
         right_edge = math.pi / 2 + self.scan_edge_padding_rad
-        bins = np.linspace(left_edge, right_edge, self.sector_count + 1, dtype=np.float32)
+        bins = np.linspace(left_edge, right_edge, sector_count + 1, dtype=np.float32)
         angle = float(msg.angle_min)
         for raw_distance in msg.ranges:
             if math.isnan(raw_distance) or raw_distance < msg.range_min:
@@ -802,17 +967,18 @@ class DRLGoalPlannerNode(Node):
                 continue
             distance = cap if math.isinf(raw_distance) else min(float(raw_distance), cap)
             index = int(np.searchsorted(bins, angle, side="right") - 1)
-            index = max(0, min(self.sector_count - 1, index))
+            index = max(0, min(sector_count - 1, index))
             sectors[index] = min(sectors[index], distance)
             angle += msg.angle_increment
         return sectors
 
     def scan_clearances(self, sectors: np.ndarray) -> Tuple[float, float, float]:
-        center_width = max(2, self.sector_count // 5)
-        start = (self.sector_count - center_width) // 2
+        sector_count = int(len(sectors))
+        center_width = max(2, sector_count // 5)
+        start = (sector_count - center_width) // 2
         front = sectors[start : start + center_width]
-        left = sectors[self.sector_count // 2 :]
-        right = sectors[: self.sector_count // 2]
+        left = sectors[sector_count // 2 :]
+        right = sectors[: sector_count // 2]
         return float(np.min(front)), float(np.min(left)), float(np.min(right))
 
     def publish_cmd(self, linear: float, angular: float, confidence: float) -> None:
@@ -1029,11 +1195,14 @@ class DRLGoalPlannerNode(Node):
         msg = String()
         msg.data = (
             f"mode={self.local_planner_mode};"
+            f"policy_kind={self.policy_kind};"
+            f"use_global_planner={self.use_global_planner};"
             f"td3_loaded={self.td3_actor is not None};"
             f"goal_set={self.goal is not None};"
             f"path_points={len(self.path_world)};"
             f"local_path_points={len(self.local_path_world)};"
             f"pose_source={self.active_pose_source};"
+            f"model={os.path.basename(self.loaded_model_path)};"
             f"last_action=({self.last_td3_action[0]:.3f},{self.last_td3_action[1]:.3f})"
         )
         self.td3_status_pub.publish(msg)

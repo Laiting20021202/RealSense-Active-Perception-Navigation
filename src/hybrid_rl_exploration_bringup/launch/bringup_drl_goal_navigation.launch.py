@@ -1,12 +1,22 @@
 import os
+import socket
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, LogInfo, SetEnvironmentVariable
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
+
+
+def _find_free_port(start: int = 11345, end: int = 13000) -> int:
+    for port in range(start, end):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            if sock.connect_ex(("127.0.0.1", port)) != 0:
+                return port
+    return start
 
 
 def generate_launch_description():
@@ -26,10 +36,12 @@ def generate_launch_description():
     world = LaunchConfiguration("world")
     gui = LaunchConfiguration("gui")
     use_rviz = LaunchConfiguration("use_rviz")
+    enable_moving_obstacles = LaunchConfiguration("enable_moving_obstacles")
     x_pose = LaunchConfiguration("x_pose")
     y_pose = LaunchConfiguration("y_pose")
     z_pose = LaunchConfiguration("z_pose")
     yaw = LaunchConfiguration("yaw")
+    gazebo_master_uri = LaunchConfiguration("gazebo_master_uri")
 
     config = lambda name: os.path.join(bringup_dir, "config", name)
 
@@ -39,10 +51,16 @@ def generate_launch_description():
             DeclareLaunchArgument("world", default_value=default_world),
             DeclareLaunchArgument("gui", default_value="true"),
             DeclareLaunchArgument("use_rviz", default_value="true"),
+            DeclareLaunchArgument("enable_moving_obstacles", default_value="true"),
             DeclareLaunchArgument("x_pose", default_value="-12.0"),
             DeclareLaunchArgument("y_pose", default_value="0.0"),
             DeclareLaunchArgument("z_pose", default_value="0.05"),
             DeclareLaunchArgument("yaw", default_value="0.0"),
+            DeclareLaunchArgument(
+                "gazebo_master_uri", default_value=f"http://127.0.0.1:{_find_free_port()}"
+            ),
+            SetEnvironmentVariable(name="GAZEBO_MASTER_URI", value=gazebo_master_uri),
+            LogInfo(msg=["[bringup_drl_goal_navigation] GAZEBO_MASTER_URI=", gazebo_master_uri]),
             IncludeLaunchDescription(
                 PythonLaunchDescriptionSource(os.path.join(gazebo_dir, "launch", "gzserver.launch.py")),
                 launch_arguments={"world": world, "verbose": "false"}.items(),
@@ -75,6 +93,14 @@ def generate_launch_description():
                     yaw,
                 ],
                 output="screen",
+            ),
+            Node(
+                package="hybrid_rl_exploration_bringup",
+                executable="moving_obstacle_controller_node",
+                name="moving_obstacle_controller_node",
+                output="screen",
+                condition=IfCondition(enable_moving_obstacles),
+                parameters=[config("moving_obstacles.yaml"), {"use_sim_time": use_sim_time}],
             ),
             Node(
                 package="depthimage_to_laserscan",

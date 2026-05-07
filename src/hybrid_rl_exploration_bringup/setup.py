@@ -42,6 +42,8 @@ setup(
         "console_scripts": [
             "spawn_simple_entity = hybrid_rl_exploration_bringup.spawn_simple_entity:main",
             "reference_map_publisher_node = hybrid_rl_exploration_bringup.reference_map_publisher_node:main",
+            "moving_obstacle_controller_node = hybrid_rl_exploration_bringup.moving_obstacle_controller_node:main",
+            "mouse_goal_follower_node = hybrid_rl_exploration_bringup.mouse_goal_follower_node:main",
         ],
     },
 )
