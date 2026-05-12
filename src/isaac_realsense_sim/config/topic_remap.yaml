@@ -1,0 +1,25 @@
+topics:
+  required_from_isaac:
+    clock: /clock
+    tf: /tf
+    tf_static: /tf_static
+    odom: /odom
+    cmd_vel: /cmd_vel
+    goal_pose: /goal_pose
+    static_map: /map
+    static_map_display: /map_display
+    color_image: /camera/color/image_raw
+    color_info: /camera/color/camera_info
+    depth_image: /camera/depth/image_rect_raw
+    depth_info: /camera/depth/camera_info
+    points: /camera/depth/color/points
+    aligned_depth: /camera/aligned_depth_to_color/image_raw
+    aligned_depth_info: /camera/aligned_depth_to_color/camera_info
+  adapters:
+    scan: /depth_scan
+    local_map: /local_map
+    local_map_display: /local_map_display
+    filtered_points: /filtered_points
+    rl_observation: /rl_observation
+    rl_cmd_vel: /rl_cmd_vel
+    cmd_vel_marker: /cmd_vel_marker

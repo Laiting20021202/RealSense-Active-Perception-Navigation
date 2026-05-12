@@ -1,0 +1,76 @@
+depth_to_scan:
+  ros__parameters:
+    use_sim_time: true
+    depth_image_topic: /camera/depth/image_rect_raw
+    camera_info_topic: /camera/depth/camera_info
+    scan_topic: /depth_scan
+    output_frame: base_link
+    scan_height: 12
+    range_min: 0.2
+    range_max: 8.0
+    scan_time: 0.033333
+    depth_percentile: 10.0
+    horizontal_fov_deg: 86.0
+    publish_inf_for_clear: true
+
+depth_image_visualizer:
+  ros__parameters:
+    use_sim_time: true
+    input_topic: /camera/depth/image_rect_raw
+    output_topic: /camera/depth/image_rect_vis
+    range_min: 0.2
+    range_max: 8.0
+    invert: true
+
+pointcloud_filter:
+  ros__parameters:
+    use_sim_time: true
+    input_topic: /camera/depth/color/points
+    output_topic: /filtered_points
+    output_frame: camera_depth_optical_frame
+    camera_height: 0.38
+    min_forward: 0.2
+    max_forward: 8.0
+    max_lateral: 4.0
+    min_height: 0.03
+    max_height: 1.40
+    stride: 3
+
+realsense_topic_adapter:
+  ros__parameters:
+    use_sim_time: true
+    color_image_in: /isaac/camera/color/image_raw
+    color_image_out: /camera/color/image_raw
+    color_info_in: /isaac/camera/color/camera_info
+    color_info_out: /camera/color/camera_info
+    depth_image_in: /isaac/camera/depth/image_rect_raw
+    depth_image_out: /camera/depth/image_rect_raw
+    depth_info_in: /isaac/camera/depth/camera_info
+    depth_info_out: /camera/depth/camera_info
+    points_in: /isaac/camera/depth/color/points
+    points_out: /camera/depth/color/points
+    aligned_depth_in: /camera/depth/image_rect_raw
+    aligned_depth_out: /camera/aligned_depth_to_color/image_raw
+    aligned_depth_info_in: /camera/color/camera_info
+    aligned_depth_info_out: /camera/aligned_depth_to_color/camera_info
+    color_frame_id: camera_color_optical_frame
+    depth_frame_id: camera_depth_optical_frame
+    points_frame_id: camera_depth_optical_frame
+
+observation_debugger:
+  ros__parameters:
+    use_sim_time: true
+    observation_topic: /rl_observation
+    goal_topic: /goal_pose
+    odom_topic: /odom
+    sector_count: 36
+    depth_min: 0.2
+    depth_max: 8.0
+    output_prefix: /custom_nav
+
+cmd_vel_marker:
+  ros__parameters:
+    use_sim_time: true
+    cmd_vel_topic: /cmd_vel
+    marker_topic: /cmd_vel_marker
+    frame_id: base_link

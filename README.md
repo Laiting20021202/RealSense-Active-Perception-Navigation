@@ -22,6 +22,12 @@ ROS 2 Humble 的 RealSense-only 混合式導航框架（Global planning + RL loc
    - 不依賴預先地圖進行 local 決策
    - 可沿路累積掃描可視化 map（僅顯示/記錄）
 
+3. **Isaac Sim 4.5 RealSense-only Navigation Simulation**
+   - 新增 package：`isaac_realsense_sim`
+   - Isaac Sim 只負責 world、robot、RealSense-like RGB-D camera、ROS2 bridge、`/odom`、`/tf`、`/cmd_vel` 控制與 RViz 可視化
+   - 導航決策仍由本 repo 既有 `rl_local_planner` / `realsense_observation` / `safety_filter` 負責
+   - 不啟動 Nav2，不依賴 `carter_navigation`
+
 ---
 
 ## 2. 已內嵌資源（可直接帶到 Stretch3）
@@ -64,6 +70,52 @@ ROS 2 Humble 的 RealSense-only 混合式導航框架（Global planning + RL loc
 
 - `hybrid_rl_exploration_bringup`
   - launch / config / rviz / worlds / model
+
+- `isaac_realsense_sim`
+  - Isaac Sim 4.5 standalone bringup
+  - RealSense-like RGB/depth/camera_info/PointCloud2 topics
+  - depth image -> `/depth_scan`
+  - pointcloud filter, goal publisher, TF/debug/RViz integration
+  - one-command launch: `ros2 launch isaac_realsense_sim full_system.launch.py`
+
+---
+
+## Isaac Sim 4.5 快速啟動
+
+```bash
+cd /home/david/Desktop/laiting/rl_base_navigation/isaac_sim_for_navigation/RealSense-Active-Perception-Navigation
+source /opt/ros/humble/setup.bash
+colcon build --symlink-install
+source install/setup.bash
+ros2 launch isaac_realsense_sim full_system.launch.py
+```
+
+可選：
+
+```bash
+ros2 launch isaac_realsense_sim full_system.launch.py world_usd:=fallback
+ros2 launch isaac_realsense_sim full_system.launch.py world_usd:=/Isaac/Environments/Hospital/hospital.usd
+ros2 launch isaac_realsense_sim full_system.launch.py planner_type:=mapless
+ros2 run isaac_realsense_sim goal_publisher --x 3.0 --y 2.0 --yaw 0.0
+```
+
+Isaac Sim 模式預設載入 `world_usd:=fallback` 產生的 hospital-like navigation world。這個 world 和 `isaac_hospital_map.pgm` 由同一份 `hospital_layout.py` 幾何生成，所以 RViz 的 `/map` 會和 Isaac 內的牆、病床、櫃子、走廊對齊。RViz 的 `2D Goal Pose` 會發布到 `/goal_pose`，並顯示 `/map`、`/global_plan`、RGB、depth preview、LaserScan 與 TF。
+
+預設 world 也加入 RoboPoint/VLM 測試物件：藍色沙發、圓桌、橘色三角錐、黃色警示牌、綠色盆栽。這些物件的 footprint 也會寫入 PGM，避免相機看得到但導航地圖不存在。
+
+`isaac_realsense_sim` 內建與預設 generated hospital world 對齊的靜態 PGM/YAML 地圖：
+
+- `src/isaac_realsense_sim/maps/isaac_hospital_map.pgm`
+- `src/isaac_realsense_sim/maps/isaac_hospital_map.yaml`
+
+啟動時會由 `static_map_publisher` 發布到 `/map` 和 `/map_display`，不使用 Nav2 `map_server`。
+
+詳細使用方式、topic contract、Isaac asset 搜尋與 troubleshooting 請看：
+
+- `src/isaac_realsense_sim/README.md`
+- `src/isaac_realsense_sim/docs/isaac_sim_integration_notes.md`
+- `src/isaac_realsense_sim/docs/available_isaac_assets.md`
+- `src/isaac_realsense_sim/docs/topic_interface.md`
 
 ---
 

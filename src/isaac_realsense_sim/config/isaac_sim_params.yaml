@@ -1,0 +1,33 @@
+isaac_sim:
+  ros__parameters:
+    use_sim_time: true
+    world_usd: fallback
+    robot_usd: generated
+    renderer: RaytracedLighting
+    headless: false
+    physics_hz: 60.0
+    robot_x: 0.0
+    robot_y: 0.0
+    robot_yaw: 0.0
+    cmd_vel_topic: /cmd_vel
+    odom_topic: /odom
+    map_frame: map
+    odom_frame: odom
+    base_frame: base_link
+    max_linear_speed: 0.8
+    max_angular_speed: 1.4
+    cmd_timeout: 0.5
+
+    recommended_robot_assets:
+      - /Isaac/Robots/NVIDIA/Carter/nova_carter/nova_carter.usd
+      - /Isaac/Robots/Carter/carter_v1.usd
+      - /Isaac/Robots/Jetbot/jetbot.usd
+      - /Isaac/Robots/Kaya/kaya.usd
+    recommended_world_assets:
+      - /Isaac/Environments/Hospital/hospital.usd
+      - /Isaac/Samples/ROS2/Scenario/multiple_robot_carter_hospital_navigation.usd
+      - /Isaac/Environments/Simple_Warehouse/full_warehouse.usd
+      - /Isaac/Environments/Simple_Warehouse/warehouse.usd
+      - /Isaac/Environments/Simple_Warehouse/warehouse_with_forklifts.usd
+      - /Isaac/Environments/Simple_Room/simple_room.usd
+      - /Isaac/Samples/ROS2/Scenario/multiple_robot_carter_office_navigation.usd

@@ -1,0 +1,37 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>isaac_realsense_sim</name>
+  <version>0.1.0</version>
+  <description>Isaac Sim 4.5 RealSense-only robot simulation integration for the custom RL navigation stack.</description>
+  <maintainer email="laiting@example.com">laiting</maintainer>
+  <license>Apache-2.0</license>
+
+  <buildtool_depend>ament_python</buildtool_depend>
+
+  <depend>ament_index_python</depend>
+  <depend>builtin_interfaces</depend>
+  <depend>geometry_msgs</depend>
+  <depend>launch</depend>
+  <depend>launch_ros</depend>
+  <depend>nav_msgs</depend>
+  <depend>rclpy</depend>
+  <depend>robot_state_publisher</depend>
+  <depend>rosgraph_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>std_msgs</depend>
+  <depend>tf2_ros</depend>
+  <depend>visualization_msgs</depend>
+  <depend>xacro</depend>
+
+  <exec_depend>rviz2</exec_depend>
+  <exec_depend>realsense_observation</exec_depend>
+  <exec_depend>rl_local_planner</exec_depend>
+  <exec_depend>safety_filter</exec_depend>
+
+  <test_depend>ament_lint_auto</test_depend>
+  <test_depend>ament_lint_common</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

@@ -13,6 +13,7 @@ import numpy as np
 import rclpy
 from geometry_msgs.msg import Point, PoseStamped, PoseWithCovarianceStamped, Twist
 from nav_msgs.msg import OccupancyGrid, Odometry, Path
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from sensor_msgs.msg import LaserScan
 from std_msgs.msg import ColorRGBA, Float32MultiArray, String
@@ -150,6 +151,9 @@ class DRLGoalPlannerNode(Node):
         self.declare_parameter("map_margin", 2.0)
         self.declare_parameter("robot_radius", 0.28)
         self.declare_parameter("inflation_radius", 0.38)
+        self.declare_parameter("clearance_cost_radius", 1.20)
+        self.declare_parameter("clearance_cost_weight", 2.50)
+        self.declare_parameter("clearance_cost_power", 2.0)
         self.declare_parameter("sector_count", 20)
         self.declare_parameter("scan_max_range", 5.0)
         self.declare_parameter("scan_timeout", 0.5)
@@ -186,6 +190,9 @@ class DRLGoalPlannerNode(Node):
         self.map_margin = float(self.get_parameter("map_margin").value)
         self.robot_radius = float(self.get_parameter("robot_radius").value)
         self.inflation_radius = float(self.get_parameter("inflation_radius").value)
+        self.clearance_cost_radius = float(self.get_parameter("clearance_cost_radius").value)
+        self.clearance_cost_weight = float(self.get_parameter("clearance_cost_weight").value)
+        self.clearance_cost_power = float(self.get_parameter("clearance_cost_power").value)
         self.sector_count = int(self.get_parameter("sector_count").value)
         self.scan_max_range = float(self.get_parameter("scan_max_range").value)
         self.scan_timeout = float(self.get_parameter("scan_timeout").value)
@@ -230,17 +237,20 @@ class DRLGoalPlannerNode(Node):
 
         self.external_map_ready = False
         self.last_map_update_time = -1e9
+        self.last_planning_map_signature = None
         if self.planning_map_source == "topic":
             self.obstacles = []
             self.origin_x, self.origin_y, self.width, self.height = (-20.0, -20.0, 400, 400)
             self.occupied = np.zeros((self.height, self.width), dtype=bool)
             self.inflated = self.inflate_obstacles(self.occupied, self.inflation_radius)
+            self.clearance_cost = self.compute_clearance_cost(self.occupied)
             self.map_data = np.full((self.height, self.width), -1, dtype=np.int8)
         else:
             self.obstacles = self.load_world_obstacles(self.world_file)
             self.origin_x, self.origin_y, self.width, self.height = self.compute_map_bounds()
             self.occupied = self.rasterize_obstacles()
             self.inflated = self.inflate_obstacles(self.occupied, self.inflation_radius)
+            self.clearance_cost = self.compute_clearance_cost(self.occupied)
             self.map_data = np.where(self.occupied, 100, 0).astype(np.int8)
 
         self.odom_pose: Optional[Tuple[float, float, float]] = None
@@ -503,6 +513,50 @@ class DRLGoalPlannerNode(Node):
             inflated[dst_y0:dst_y1, dst_x0:dst_x1] |= occupied[src_y0:src_y1, src_x0:src_x1]
         return inflated
 
+    def compute_clearance_cost(self, occupied: np.ndarray) -> np.ndarray:
+        """Penalty field that makes A* prefer the center of open space.
+
+        The hard `inflated` grid prevents collisions.  This softer field keeps
+        valid cells near obstacles traversable, but more expensive, so the
+        global path does not hug walls or recognizable objects when a wider
+        route is available.
+        """
+
+        radius = max(0.0, self.clearance_cost_radius)
+        cells = int(math.ceil(radius / max(self.resolution, 1e-6)))
+        cost = np.zeros(occupied.shape, dtype=np.float32)
+        if cells <= 0 or not np.any(occupied):
+            return cost
+
+        offsets = []
+        for dy in range(-cells, cells + 1):
+            for dx in range(-cells, cells + 1):
+                distance = math.hypot(dx, dy) * self.resolution
+                if distance > radius:
+                    continue
+                normalized = 1.0 - distance / max(radius, 1e-6)
+                penalty = normalized ** max(self.clearance_cost_power, 0.1)
+                offsets.append((dx, dy, penalty))
+
+        for dx, dy, penalty in offsets:
+            src_x0 = max(0, -dx)
+            src_x1 = min(self.width, self.width - dx)
+            src_y0 = max(0, -dy)
+            src_y1 = min(self.height, self.height - dy)
+            dst_x0 = max(0, dx)
+            dst_x1 = min(self.width, self.width + dx)
+            dst_y0 = max(0, dy)
+            dst_y1 = min(self.height, self.height + dy)
+            if src_x1 <= src_x0 or src_y1 <= src_y0:
+                continue
+            near_obstacle = occupied[src_y0:src_y1, src_x0:src_x1]
+            if np.any(near_obstacle):
+                target = cost[dst_y0:dst_y1, dst_x0:dst_x1]
+                target[near_obstacle] = np.maximum(target[near_obstacle], penalty)
+
+        cost[occupied] = 1.0
+        return cost
+
     def load_td3_actor(self) -> None:
         if self.local_planner_mode != "td3_torch":
             return
@@ -629,21 +683,31 @@ class DRLGoalPlannerNode(Node):
             )
             return
 
+        resolution = float(msg.info.resolution)
+        origin_x = float(msg.info.origin.position.x)
+        origin_y = float(msg.info.origin.position.y)
+        signature = (width, height, resolution, origin_x, origin_y, hash(data.tobytes()))
+        if self.external_map_ready and signature == self.last_planning_map_signature:
+            self.last_map_update_time = self.now_sec()
+            return
+
         grid = data.reshape((height, width))
         occupied = grid >= self.planning_map_occupied_threshold
         if self.planning_map_unknown_is_occupied:
             occupied |= grid < 0
 
         self.map_frame = msg.header.frame_id or self.map_frame
-        self.resolution = float(msg.info.resolution)
-        self.origin_x = float(msg.info.origin.position.x)
-        self.origin_y = float(msg.info.origin.position.y)
+        self.resolution = resolution
+        self.origin_x = origin_x
+        self.origin_y = origin_y
         self.width = width
         self.height = height
         self.occupied = occupied.astype(bool)
         self.inflated = self.inflate_obstacles(self.occupied, self.inflation_radius)
+        self.clearance_cost = self.compute_clearance_cost(self.occupied)
         self.map_data = np.where(self.occupied, 100, 0).astype(np.int8)
         self.external_map_ready = True
+        self.last_planning_map_signature = signature
         self.last_map_update_time = self.now_sec()
         self.last_plan_time = -1e9
 
@@ -820,7 +884,8 @@ class DRLGoalPlannerNode(Node):
                 if not self.in_bounds(nx, ny) or self.inflated[ny, nx]:
                     continue
                 step = math.sqrt(2.0) if nx != current[0] and ny != current[1] else 1.0
-                new_cost = current_cost + step
+                clearance_penalty = self.clearance_cost_weight * float(self.clearance_cost[ny, nx])
+                new_cost = current_cost + step * (1.0 + clearance_penalty)
                 neighbor = (nx, ny)
                 if neighbor not in cost_so_far or new_cost < cost_so_far[neighbor]:
                     cost_so_far[neighbor] = new_cost
@@ -1197,6 +1262,8 @@ class DRLGoalPlannerNode(Node):
             f"mode={self.local_planner_mode};"
             f"policy_kind={self.policy_kind};"
             f"use_global_planner={self.use_global_planner};"
+            f"td3_heading_blend={self.td3_heading_blend:.2f};"
+            f"clearance_cost_weight={self.clearance_cost_weight:.2f};"
             f"td3_loaded={self.td3_actor is not None};"
             f"goal_set={self.goal is not None};"
             f"path_points={len(self.path_world)};"
@@ -1321,8 +1388,11 @@ def main(args=None) -> None:
     node = DRLGoalPlannerNode()
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
+    except Exception:
+        if rclpy.ok():
+            raise
     finally:
         node.destroy_node()
         if rclpy.ok():
