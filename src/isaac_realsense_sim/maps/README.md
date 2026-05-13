@@ -4,7 +4,7 @@
 
 Use the default `world_usd:=fallback` launch setting when you want this map to align with the Isaac scene. If you override `world_usd` with an external NVIDIA USD asset, this static map is only a reference and may not match that asset.
 
-The map includes the generated VLM/RoboPoint test objects: sofa, round table, traffic cones, wet-floor sign, and potted plants.
+The map includes the generated VLM/RoboPoint test objects and furniture footprints: sofa, round table, waiting chairs, traffic cones, wet-floor sign, potted plants, beds, cabinets, privacy screens, IV stands, wheelchair, cart, and vending machine.
 
 The map is published by `isaac_realsense_sim/static_map_publisher` on:
 

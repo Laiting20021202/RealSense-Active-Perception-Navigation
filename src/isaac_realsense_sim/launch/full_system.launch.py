@@ -41,6 +41,11 @@ def generate_launch_description():
             DeclareLaunchArgument("clearance_cost_radius", default_value="1.25"),
             DeclareLaunchArgument("enable_depth_visualizer", default_value="true"),
             DeclareLaunchArgument("enable_topic_adapter", default_value="false"),
+            DeclareLaunchArgument("enable_robopoint_bridge", default_value="false"),
+            DeclareLaunchArgument("enable_robopoint_gui", default_value="false"),
+            DeclareLaunchArgument("mock_reasoning_delay_sec", default_value="0.6"),
+            DeclareLaunchArgument("mock_min_candidate_pixels", default_value="80"),
+            DeclareLaunchArgument("mock_min_color_fraction", default_value="0.0002"),
             DeclareLaunchArgument("publish_initial_goal", default_value="false"),
             DeclareLaunchArgument("initial_goal_x", default_value="3.0"),
             DeclareLaunchArgument("initial_goal_y", default_value="2.0"),
@@ -74,6 +79,23 @@ def generate_launch_description():
                     "initial_goal_x": LaunchConfiguration("initial_goal_x"),
                     "initial_goal_y": LaunchConfiguration("initial_goal_y"),
                     "initial_goal_yaw": LaunchConfiguration("initial_goal_yaw"),
+                }.items(),
+            ),
+            IncludeLaunchDescription(
+                PythonLaunchDescriptionSource(os.path.join(launch_dir, "robopoint_goal_bridge.launch.py")),
+                condition=IfCondition(LaunchConfiguration("enable_robopoint_bridge")),
+                launch_arguments={
+                    "use_sim_time": use_sim_time,
+                    "mock_reasoning_delay_sec": LaunchConfiguration("mock_reasoning_delay_sec"),
+                    "mock_min_candidate_pixels": LaunchConfiguration("mock_min_candidate_pixels"),
+                    "mock_min_color_fraction": LaunchConfiguration("mock_min_color_fraction"),
+                }.items(),
+            ),
+            IncludeLaunchDescription(
+                PythonLaunchDescriptionSource(os.path.join(launch_dir, "robopoint_gui.launch.py")),
+                condition=IfCondition(LaunchConfiguration("enable_robopoint_gui")),
+                launch_arguments={
+                    "use_sim_time": use_sim_time,
                 }.items(),
             ),
             IncludeLaunchDescription(

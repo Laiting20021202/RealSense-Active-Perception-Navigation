@@ -55,6 +55,8 @@ setup(
             "tf_debug_node = isaac_realsense_sim.tf_debug_node:main",
             "observation_debugger = isaac_realsense_sim.observation_debugger:main",
             "cmd_vel_marker = isaac_realsense_sim.cmd_vel_marker:main",
+            "robopoint_goal_bridge_node = isaac_realsense_sim.robopoint_goal_bridge_node:main",
+            "robopoint_gui_node = isaac_realsense_sim.robopoint_gui_node:main",
         ],
     },
 )

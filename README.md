@@ -99,9 +99,38 @@ ros2 launch isaac_realsense_sim full_system.launch.py planner_type:=mapless
 ros2 run isaac_realsense_sim goal_publisher --x 3.0 --y 2.0 --yaw 0.0
 ```
 
-Isaac Sim 模式預設載入 `world_usd:=fallback` 產生的 hospital-like navigation world。這個 world 和 `isaac_hospital_map.pgm` 由同一份 `hospital_layout.py` 幾何生成，所以 RViz 的 `/map` 會和 Isaac 內的牆、病床、櫃子、走廊對齊。RViz 的 `2D Goal Pose` 會發布到 `/goal_pose`，並顯示 `/map`、`/global_plan`、RGB、depth preview、LaserScan 與 TF。
+Isaac Sim 模式預設載入 `world_usd:=fallback` 產生的 hospital-like navigation world。這個 world 和 `isaac_hospital_map.pgm` 由同一份 `hospital_layout.py` 幾何生成，所以 RViz 的 `/map` 會和 Isaac 內的牆、病床、櫃子、走廊對齊。牆面已改成藍綠色醫院牆與深色踢腳板，地板有格線，RGB 影像會比白牆更容易辨識。RViz 的 `2D Goal Pose` 會發布到 `/goal_pose`，並顯示 `/map`、`/global_plan`、RGB、depth preview、LaserScan 與 TF。
 
 預設 world 也加入 RoboPoint/VLM 測試物件：藍色沙發、圓桌、橘色三角錐、黃色警示牌、綠色盆栽。這些物件的 footprint 也會寫入 PGM，避免相機看得到但導航地圖不存在。
+
+RoboPoint bridge 可把自然語言指令轉成 `/goal_pose`：
+
+```bash
+ros2 launch isaac_realsense_sim full_system.launch.py enable_robopoint_bridge:=true
+ros2 topic pub --once /user_instruction std_msgs/msg/String "{data: '走到三角錐前'}"
+```
+
+如果要 GUI 文字對話框與 RGB 預覽，使用：
+
+```bash
+ros2 launch isaac_realsense_sim full_system.launch.py enable_robopoint_bridge:=true enable_robopoint_gui:=true
+```
+
+GUI 會顯示 `/camera/color/image_raw`，輸入文字會發布 `/user_instruction`，並用紅圈/黃十字標示 RoboPoint 選到的 `/robopoint/selected_pixel`。
+
+如果目前 RGB 畫面沒有要求的物件，bridge 會在 GUI 對話框與 `/robopoint/response` 回覆找不到，清除舊的標點，並且不發布 `/goal_pose`，避免機器人亂走。
+
+bridge 現在也支援 RoboPoint 論文中的 free-space / surface affordance 測試，不只是幾個特定物件。可以輸入：
+
+```text
+走到牆邊
+走到左邊牆角
+去走廊前方
+走到空地
+你能看到何物
+```
+
+目前預設 `use_mock_robopoint:=true`，先驗證 RGB-D / depth / TF / goal pipeline；真正 RoboPoint inference 的接點在 `isaac_realsense_sim/robopoint_goal_bridge_node.py::get_robopoint_pixel`。
 
 `isaac_realsense_sim` 內建與預設 generated hospital world 對齊的靜態 PGM/YAML 地圖：
 

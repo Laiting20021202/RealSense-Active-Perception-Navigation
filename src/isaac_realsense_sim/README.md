@@ -49,7 +49,7 @@ ros2 launch isaac_realsense_sim full_system.launch.py start_isaac:=false
 ros2 launch isaac_realsense_sim full_system.launch.py enable_topic_adapter:=true
 ```
 
-The default world is `world_usd:=fallback`, a generated hospital-like navigation world. It is generated from the same `scripts/hospital_layout.py` geometry used to build `maps/isaac_hospital_map.pgm`, so the RViz `/map` aligns with the Isaac walls, beds, cabinets, and corridor obstacles. `world_usd:=auto` tries Isaac Sim built-in assets first, and explicit `/Isaac/...usd` paths can still be used when you do not need this static map to match.
+The default world is `world_usd:=fallback`, a generated hospital-like navigation world. It is generated from the same `scripts/hospital_layout.py` geometry used to build `maps/isaac_hospital_map.pgm`, so the RViz `/map` aligns with the Isaac walls, beds, cabinets, and corridor obstacles. Walls use a blue-green hospital color with dark baseboards, and the floor has tile lines so RGB/VLM tests can distinguish walls, floor, and objects more reliably than in an all-white scene. `world_usd:=auto` tries Isaac Sim built-in assets first, and explicit `/Isaac/...usd` paths can still be used when you do not need this static map to match.
 `enable_topic_adapter:=true` uses `config/realsense_params.yaml` to relay `/isaac/...` camera names into RealSense wrapper-compatible names.
 
 ## Isaac Sim ROS2 Bridge
@@ -174,6 +174,104 @@ ros2 topic echo /td3_status --once
 ```
 
 Look for `td3_loaded=True`, `policy_kind=rtd3_lstm`, and the `rtd3_velodyne...tar.gz` model name.
+
+## RoboPoint Goal Bridge
+
+`robopoint_goal_bridge_node` converts a natural-language instruction plus RGB-D grounding into a normal `/goal_pose` for this repo's custom DRL/RL navigation stack. It does not start Nav2.
+
+Subscriptions:
+
+- `/camera/color/image_raw`
+- `/camera/aligned_depth_to_color/image_raw`
+- `/camera/color/camera_info`
+- `/user_instruction`
+
+Publications:
+
+- `/goal_pose`
+- `/robopoint/selected_pixel`
+- `/robopoint/response`
+- `/robopoint/object_point`
+- `/robopoint/goal_pose`
+- `/robopoint/debug_marker`
+
+Launch it together with the full Isaac system:
+
+```bash
+ros2 launch isaac_realsense_sim full_system.launch.py enable_robopoint_bridge:=true
+```
+
+Launch it with the text-entry RGB GUI:
+
+```bash
+ros2 launch isaac_realsense_sim full_system.launch.py enable_robopoint_bridge:=true enable_robopoint_gui:=true
+```
+
+Or launch only the bridge in another terminal:
+
+```bash
+ros2 launch isaac_realsense_sim robopoint_goal_bridge.launch.py
+```
+
+Launch only the GUI in another terminal:
+
+```bash
+ros2 launch isaac_realsense_sim robopoint_gui.launch.py
+```
+
+Send a natural-language test instruction:
+
+```bash
+ros2 topic pub --once /user_instruction std_msgs/msg/String "{data: '走到三角錐前'}"
+ros2 topic pub --once /user_instruction std_msgs/msg/String "{data: 'Go to the front of the traffic cone'}"
+```
+
+Check required camera topics:
+
+```bash
+ros2 topic hz /camera/color/image_raw
+ros2 topic hz /camera/aligned_depth_to_color/image_raw
+ros2 topic echo /camera/color/camera_info --once
+```
+
+Check TF:
+
+```bash
+ros2 run tf2_ros tf2_echo odom camera_color_optical_frame
+ros2 run tf2_ros tf2_echo odom base_link
+```
+
+RViz should show:
+
+- orange object point and blue stand-off goal from `/robopoint/debug_marker`
+- final goal arrow on `/goal_pose`
+- debug goal pose on `/robopoint/goal_pose`
+
+The RoboPoint GUI shows `/camera/color/image_raw`, has a text input box that publishes `/user_instruction`, and draws the selected pixel from `/robopoint/selected_pixel` as a red circle with a yellow cross. If the GUI cannot open, install Tk and confirm X11 is available:
+
+```bash
+sudo apt install python3-tk
+echo $DISPLAY
+```
+
+The mock bridge is intentionally conservative now. It follows the RoboPoint paper's deployment shape: language -> 2D affordance point -> depth -> 3D target -> motion planner. It supports both object references and free-space/surface references such as `走到牆邊`, `走到左邊牆角`, `去走廊前方`, `走到空地`, and `你能看到何物`. This mirrors the paper's object-reference plus free-space-reference formulation instead of treating RoboPoint as a small object classifier. Because the paper notes that point confidence is a limitation, this bridge adds a conservative confidence gate: if the requested affordance is not plausibly visible, it publishes a natural-language reply on `/robopoint/response`, clears `/robopoint/selected_pixel`, clears debug markers, and does not send `/goal_pose`.
+
+Current RoboPoint mode is intentionally mock-first. The mock function is:
+
+`isaac_realsense_sim/robopoint_goal_bridge_node.py::get_robopoint_pixel`
+
+It returns a plausible pixel for cone/sofa instructions so the full ROS2 RGB-D -> depth -> TF -> goal pipeline can run now. To wire real RoboPoint inference, replace that function with a call to the local RoboPoint repo's inference path. The repo provides useful starting points:
+
+- `/home/david/Desktop/laiting/rl_base_navigation/isaac_sim_for_navigation/RoboPoint/robopoint/serve/cli.py`
+- `/home/david/Desktop/laiting/rl_base_navigation/isaac_sim_for_navigation/RoboPoint/robopoint/eval/model_vqa.py`
+- `/home/david/Desktop/laiting/rl_base_navigation/isaac_sim_for_navigation/RoboPoint/robopoint/serve/model_worker.py`
+
+If the goal pose is wrong, check these first:
+
+- `CameraInfo.header.frame_id` should match the RGB optical frame.
+- aligned depth must be aligned to RGB and have valid depth at the selected pixel.
+- `odom -> camera_color_optical_frame` and `odom -> base_link` TF must exist.
+- `stand_off_distance` controls how far in front of the object the goal is placed.
 
 ## Verify Control
 
